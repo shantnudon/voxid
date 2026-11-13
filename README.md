@@ -1,0 +1,155 @@
+# voxid
+
+Private 1:1 voice calls and end-to-end encrypted text. You get a short ID, share it, and that's the
+whole onboarding.
+
+- **Calls** run peer-to-peer over WebRTC (DTLS-SRTP). The server only exchanges signaling.
+- **Messages** are sealed in the browser (X25519 + HKDF + AES-256-GCM). The server stores ciphertext.
+- **Identity** is a keypair on your device. The ID is just a label, bound to the keys by a signature.
+- **Runs free** on Cloudflare Workers + Durable Objects + D1 (and has a documented path to self-host).
+
+```
+Browser A ──WSS──► Worker ──► D1 (directory)
+                     └────► UserDO (per-user mailbox, ring, inbox)
+Browser A ◄════ P2P media (DTLS-SRTP) ════► Browser B
+                     │
+                 TURN only when NAT demands it
+```
+
+## What is and isn't private
+
+| Thing | Protected? |
+|---|---|
+| Call audio | ✅ P2P, DTLS-SRTP |
+| Message content | ✅ client-side encryption |
+| Message size/timing | ⚠️ padded into buckets, but timing is visible |
+| Who calls whom, when | ❌ metadata is visible to the server |
+| Your IP to the other party | ❌ P2P reveals it (use relay-only if that matters) |
+| Your IP to the server | ❌ unavoidable |
+
+Threat-model notes:
+
+- A malicious server can swap public keys during signaling. That's why every call shows a **safety
+  code** (4 emoji + 5 digits) and every SDP fingerprint is signed with the caller's identity key.
+  Verify it once, then the contact is pinned.
+- No forward secrecy yet: one ephemeral key per message, but long-term key compromise would expose
+  past messages. v2 = double ratchet.
+- No push notifications yet: the callee must have the app open (tab or installed PWA) to ring.
+- Multi-device is not supported: one ID = one device key.
+
+## Local development
+
+```bash
+pnpm install
+cp .dev.vars.example .dev.vars
+pnpm build                      # builds web/dist (the Worker serves it)
+npx wrangler d1 migrations apply voxid --local
+npx wrangler dev --port 8787    # http://localhost:8787
+```
+
+For UI work with hot reload:
+
+```bash
+npx wrangler dev --port 8787          # terminal 1: API + WS
+pnpm dev                              # terminal 2: Vite on :5173, proxies /api
+```
+
+Tests:
+
+```bash
+pnpm test          # shared crypto + ID rules
+pnpm typecheck
+```
+
+## Deploy (Cloudflare, free tier)
+
+```bash
+npx wrangler login
+
+# 1. Directory database
+npx wrangler d1 create voxid
+#    copy the printed database_id into wrangler.jsonc
+
+npx wrangler d1 migrations apply voxid --remote
+
+# 2. Secrets
+openssl rand -base64 32 | npx wrangler secret put AUTH_HMAC
+# optional: TURN key, Turnstile secret (see below)
+
+# 3. Ship
+pnpm build && npx wrangler deploy
+```
+
+Then set your real host in `wrangler.jsonc`:
+
+```jsonc
+"vars": {
+  "ENVIRONMENT": "production",
+  "INSTANCE_NAME": "voxid.your-subdomain.workers.dev",
+  "WS_HEARTBEAT_MS": "0"
+}
+```
+
+### TURN (needed for ~15% of calls behind NAT)
+
+STUN alone works on friendly networks. For the rest, use Cloudflare's free TURN tier
+(1 TB/month free, $0.05/GB after):
+
+```bash
+npx wrangler secret put TURN_KEY_ID
+npx wrangler secret put TURN_API_TOKEN
+```
+
+and set `"TURN_MODE": "cloudflare"` in `vars`.
+
+Self-hosting instead? Use coturn and set:
+
+```jsonc
+"TURN_MODE": "coturn",
+// secrets: TURN_URL (e.g. turn:turn.example.com:3478), TURN_SECRET
+```
+
+> ⚠️ Cloudflare Tunnel cannot carry TURN (no UDP). If you self-host the app on a home box behind a
+> tunnel, keep TURN on Cloudflare or on a separate VPS.
+
+### Turnstile (abuse protection)
+
+Create a Turnstile site key + secret, put the secret in `TURNSTILE_SECRET`; `/api/config` will expose
+`features.turnstile`, and signup starts verifying. The frontend widget hook is not wired yet — until
+then, leave `TURNSTILE_SECRET` unset.
+
+## Free tier budget (Workers free plan)
+
+| Resource | Free | What it means |
+|---|---|---|
+| Worker requests | 100k/day | ~5k call setups + 40k messages/day |
+| Durable Object requests | 100k/day | hibernation keeps idle sockets free |
+| DO storage | 5 GB | 30-day ciphertext TTL, ~4M messages |
+| D1 | 5M row reads / 100k writes per day | one lookup = one read |
+| TURN | 1,000 GB/month | audio is ~40 kbps; this is a lot of call-hours |
+
+Design rules that keep it free: no polling, non-trickle ICE (one SDP per call), in-call chat over a
+data channel, hibernatable WebSockets, and no R2/images/stream.
+
+## Layout
+
+```
+shared/          protocol, IDs, crypto (pure, no I/O — shared by web and worker)
+worker/src/      Hono app, auth, DO mailbox, TURN credentials
+worker/migrations D1 schema
+web/src/         React app + WebRTC state machine
+tests/           crypto + ID unit tests
+```
+
+## Known gaps
+
+- Web Push not implemented (T-310): offline calls just fail with "offline".
+- No read receipts UI, no presence, no block/report screens (DB tables exist).
+- Turnstile client widget not rendered.
+- Keys are stored unencrypted in IndexedDB (device storage is the boundary); the recovery export is
+  passphrase-encrypted.
+- No group calls, video, file transfer — 1:1 audio + text by design.
+
+## License
+
+Not chosen yet. AGPL-3.0 keeps hosted forks open; Apache-2.0 maximizes adoption.

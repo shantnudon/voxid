@@ -1,0 +1,11 @@
+# copy to .dev.vars for local dev
+AUTH_HMAC=dev-only-insecure-hmac-key-change-me
+# ENVIRONMENT=production
+# INSTANCE_NAME=voxid.your-name.workers.dev
+# WS_HEARTBEAT_MS=0
+# TURN_MODE=cloudflare
+# TURN_KEY_ID=
+# TURN_API_TOKEN=
+# TURNSTILE_SECRET=
+# VAPID_PUBLIC=
+# VAPID_PRIVATE=

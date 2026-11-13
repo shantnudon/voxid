@@ -1,0 +1,21 @@
+{
+  "name": "voxid",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "build": "pnpm --filter @voxid/web build",
+    "dev": "pnpm --filter @voxid/web dev",
+    "dev:worker": "wrangler dev",
+    "typecheck": "pnpm -r typecheck",
+    "deploy": "pnpm build && wrangler deploy",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261113.1",
+    "typescript": "^5.6.0",
+    "vitest": "^5.1.0",
+    "wrangler": "^4.0.0"
+  }
+}

@@ -5,8 +5,9 @@ describe("randomId", () => {
   it("is 8 chars with a dash and no ambiguous glyphs", () => {
     for (let i = 0; i < 200; i++) {
       const id = randomId();
-      expect(id).toMatch(/^[a-hj-km-np-z2-9]{4}-[a-hj-km-np-z2-9]{4}$/);
+      expect(id).toMatch(/^[a-hj-km-np-z][a-hj-km-np-z2-9]{3}-[a-hj-km-np-z2-9]{4}$/);
       expect(id).not.toMatch(/[01ilo]/);
+      expect(validateId(id).ok).toBe(true);
     }
   });
 

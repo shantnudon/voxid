@@ -1,5 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { store } from "../lib/core";
+import { Avatar } from "../components/Avatar";
+import { Mic, MicOff, Phone, PhoneOff, Shield, Lock } from "../components/Icons";
 
 export default function CallOverlay() {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
@@ -15,77 +17,98 @@ export default function CallOverlay() {
   if (call.phase === "idle") return null;
 
   const peer = "peer" in call ? call.peer : "";
-  const since = call.phase === "active" ? Date.now() - call.since : 0;
+  const active = call.phase === "active";
+  const since = active ? Date.now() - call.since : 0;
 
   return (
     <div className="calloverlay">
-      <div className="callcard">
-        <div className="callpeer">
-          <div className="avatar xl">{peer.slice(0, 1).toUpperCase()}</div>
-          <h2>@{peer}</h2>
-          <p className="muted">{statusText(call.phase, call, since)}</p>
+      <div className="callstage">
+        <div className="pulsewrap">
+          {!active && <span className="ring" />}
+          {!active && <span className="ring" />}
+          {!active && <span className="ring" />}
+          <Avatar id={peer} size={92} circle />
         </div>
 
-        {call.phase === "incoming" && (
-          <div className="row">
-            <button className="btn danger grow" onClick={() => store.declineCall()}>
-              Decline
-            </button>
-            <button className="btn success grow" onClick={() => void store.acceptCall()}>
-              Accept
-            </button>
-          </div>
-        )}
+        <div className="callname">@{peer}</div>
+        <div className="callstatus">
+          {call.phase === "incoming" && "Incoming call…"}
+          {call.phase === "outgoing" && "Ringing…"}
+          {call.phase === "connecting" && "Connecting…"}
+          {active && "Encrypted · peer-to-peer"}
+          {call.phase === "ended" && `Call khatam · ${call.reason}`}
+        </div>
 
-        {(call.phase === "outgoing" || call.phase === "connecting") && (
-          <div className="row">
-            <button className="btn danger grow" onClick={() => store.hangup()}>
-              Cancel
-            </button>
-          </div>
-        )}
+        {active && <div className="calltimer mono">{duration(since)}</div>}
 
-        {call.phase === "active" && (
-          <>
-            <div className="row">
-              <button className={state.muted ? "btn on" : "btn"} onClick={() => store.toggleMute()}>
-                {state.muted ? "🔇 Muted" : "🎙️ Mute"}
-              </button>
-              <button className="btn danger" onClick={() => store.hangup()}>
-                ✖ End
-              </button>
-            </div>
-            {state.safety && (
-              <div className="safety compact">
-                <span className="emoji">{state.safety.emoji.join(" ")}</span>
-                <span className="digits">{state.safety.digits}</span>
+        <div className="controls">
+          {call.phase === "incoming" && (
+            <>
+              <div className="ctrlgroup">
+                <button className="ctrl end" onClick={() => store.declineCall()} aria-label="Decline">
+                  <PhoneOff size={24} />
+                </button>
+                <span className="ctrllabel">Decline</span>
               </div>
-            )}
-          </>
+              <div className="ctrlgroup">
+                <button className="ctrl accept" onClick={() => void store.acceptCall()} aria-label="Accept">
+                  <Phone size={24} />
+                </button>
+                <span className="ctrllabel">Accept</span>
+              </div>
+            </>
+          )}
+
+          {(call.phase === "outgoing" || call.phase === "connecting") && (
+            <div className="ctrlgroup">
+              <button className="ctrl end" onClick={() => store.hangup()} aria-label="Cancel">
+                <PhoneOff size={24} />
+              </button>
+              <span className="ctrllabel">Cancel</span>
+            </div>
+          )}
+
+          {active && (
+            <>
+              <div className="ctrlgroup">
+                <button
+                  className={state.muted ? "ctrl on" : "ctrl"}
+                  onClick={() => store.toggleMute()}
+                  aria-label={state.muted ? "Unmute" : "Mute"}
+                >
+                  {state.muted ? <MicOff size={23} /> : <Mic size={23} />}
+                </button>
+                <span className="ctrllabel">{state.muted ? "Unmute" : "Mute"}</span>
+              </div>
+              <div className="ctrlgroup">
+                <button className="ctrl end" onClick={() => store.hangup()} aria-label="End call">
+                  <PhoneOff size={24} />
+                </button>
+                <span className="ctrllabel">End</span>
+              </div>
+            </>
+          )}
+        </div>
+
+        {state.safety && (
+          <div className="safetybar" style={{ margin: "20px 0 0", width: "100%", justifyContent: "center" }}>
+            <Shield size={14} />
+            <span className="em">{state.safety.emoji.join(" ")}</span>
+            <span className="digits">{state.safety.digits}</span>
+          </div>
         )}
 
-        {call.phase === "ended" && <p className="muted center-text">Call khatam · {call.reason}</p>}
-
-        <p className="fineprint">
-          Audio peer-to-peer jaata hai (DTLS-SRTP). Agar network block kare to relay use hota hai — tab bhi
-          content encrypted rehta hai.
-        </p>
+        <div className="callfoot">
+          <Lock size={11} style={{ verticalAlign: "-1px", marginRight: 4 }} />
+          Audio peer-to-peer jaata hai (DTLS-SRTP). Network block kare to relay — tab bhi encrypted.
+        </div>
       </div>
     </div>
   );
 }
 
-function statusText(phase: string, call: { phase: string; reason?: string }, since: number): string {
-  if (phase === "incoming") return "Incoming call…";
-  if (phase === "outgoing") return "Ringing…";
-  if (phase === "connecting") return "Connecting…";
-  if (phase === "active") return format(since);
-  if (call.phase === "ended") return "Call ended";
-  return "";
-}
-
-function format(ms: number): string {
-  const total = Math.floor(ms / 1000);
+function duration(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
   const m = Math.floor(total / 60);
   const s = total % 60;
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;

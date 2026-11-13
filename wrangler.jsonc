@@ -17,13 +17,13 @@
     {
       "binding": "DB",
       "database_name": "voxid",
-      "database_id": "babb65f9-7ea4-484d-8489-3cb8c10b4a26",
+      "database_id": "2e661a81-c206-4d60-aa67-ca7139869df1",
       "migrations_dir": "worker/migrations"
     }
   ],
   "vars": {
     "ENVIRONMENT": "production",
-    "INSTANCE_NAME": "voxid.real-citrine-04d.workers.dev",
+    "INSTANCE_NAME": "voxid.zeekaboo.workers.dev",
     "WS_HEARTBEAT_MS": "0",
     "TURN_MODE": "stun"
   }

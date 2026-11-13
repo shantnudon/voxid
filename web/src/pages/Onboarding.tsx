@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { store } from "../lib/core";
 import type { RecoveryBlob } from "@voxid/shared";
+import { Logo } from "../components/Logo";
+import { Lock, Shield, Phone, Check } from "../components/Icons";
 
 export default function Onboarding() {
   const [tab, setTab] = useState<"new" | "import">("new");
@@ -22,7 +24,6 @@ export default function Onboarding() {
     try {
       const text = await f.text();
       const blob = JSON.parse(text) as RecoveryBlob;
-      // early sanity check: structure only, decryption happens on submit
       if (blob.v !== 1 || !blob.ct) throw new Error("Ye recovery file nahi lagti");
       setFile(blob);
     } catch (e) {
@@ -41,78 +42,157 @@ export default function Onboarding() {
 
   return (
     <div className="onboard">
-      <div className="brand">
-        <div className="logo">🎙️</div>
-        <h1>voxid</h1>
-        <p className="muted">
-          Private voice calls aur messages. Media peer-to-peer jaata hai — server sirf signaling karta hai.
-        </p>
-      </div>
+      <section className="hero">
+        <div className="herotop">
+          <Logo size={40} />
+          <div>
+            <div className="wordmark">voxid</div>
+            <div className="herotag">private voice · encrypted text</div>
+          </div>
+        </div>
 
-      <div className="tabs">
-        <button className={tab === "new" ? "tab on" : "tab"} onClick={() => setTab("new")}>
-          Naya account
-        </button>
-        <button className={tab === "import" ? "tab on" : "tab"} onClick={() => setTab("import")}>
-          Recovery file
-        </button>
-      </div>
+        <div style={{ marginTop: 44 }}>
+          <h1>
+            Baat karo.
+            <br />
+            <em>Server sun nahi sakta.</em>
+          </h1>
+          <p className="lede">
+            Ek ID, ek link. Voice peer-to-peer jaati hai, messages tumhare device pe encrypt hote hain.
+            Server sirf signal bhejta hai — content nahi padh sakta.
+          </p>
 
-      {tab === "new" ? (
-        <form onSubmit={create} className="card">
-          <label className="label">
-            Apna ID (optional)
-            <input
-              className="input"
-              placeholder="random chhod do to khud ban jayega"
-              value={custom}
-              onChange={(e) => setCustom(e.target.value)}
-              maxLength={20}
-              autoCapitalize="none"
-              autoCorrect="off"
-            />
-          </label>
-          <p className="hint">3–20 chars · a-z 0-9 _ - · pehla letter</p>
-          <button className="btn primary" disabled={busy}>
-            {busy ? "Keys ban rahi hain…" : "Account banao"}
-          </button>
-        </form>
-      ) : (
-        <form onSubmit={restore} className="card">
-          <label className="label">
-            Recovery file (.json)
-            <input
-              className="input"
-              type="file"
-              accept="application/json,.json"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void readFile(f);
-              }}
-            />
-          </label>
-          <label className="label">
-            Passphrase
-            <input
-              className="input"
-              type="password"
-              value={pass}
-              onChange={(e) => setPass(e.target.value)}
-              autoComplete="current-password"
-            />
-          </label>
-          <button className="btn primary" disabled={busy || !file}>
-            {busy ? "Restore ho raha hai…" : "Restore karo"}
-          </button>
-        </form>
-      )}
+          <div className="features">
+            <div className="feature">
+              <div className="ic">
+                <Phone size={17} />
+              </div>
+              <div>
+                <b>Peer-to-peer voice</b>
+                <span>WebRTC + DTLS-SRTP. Relay sirf tab jab network majboor kare.</span>
+              </div>
+            </div>
+            <div className="feature">
+              <div className="ic">
+                <Lock size={17} />
+              </div>
+              <div>
+                <b>End-to-end encrypted text</b>
+                <span>X25519 + AES-256-GCM, har message ke liye nayi key.</span>
+              </div>
+            </div>
+            <div className="feature">
+              <div className="ic">
+                <Shield size={17} />
+              </div>
+              <div>
+                <b>Verify karne layak</b>
+                <span>Har call pe safety code — MITM ka pakka ilaaj.</span>
+              </div>
+            </div>
+          </div>
+        </div>
 
-      {err && <div className="error">{err}</div>}
+        <div className="herofoot">
+          <span>No email</span>
+          <span>·</span>
+          <span>No password</span>
+          <span>·</span>
+          <span>No plaintext on server</span>
+        </div>
+      </section>
 
-      <p className="fineprint">
-        ⚠️ Private key sirf is device pe rehti hai. Iska matlab: device kho gaya aur recovery file nahi
-        hai — account wapas nahi milega. Server bhi help nahi kar sakta, kyunki server ke paas key nahi hai.
-      </p>
+      <section className="panel">
+        <div className="formbox">
+          <h2>{tab === "new" ? "Account banao" : "Wapas aao"}</h2>
+          <p className="sub">
+            {tab === "new"
+              ? "Keys isi device pe generate hoti hain. Koi signup form nahi."
+              : "Recovery file aur passphrase se apni identity wapas lo."}
+          </p>
+
+          <div className="segmented">
+            <button className={tab === "new" ? "on" : ""} onClick={() => setTab("new")} type="button">
+              Naya account
+            </button>
+            <button className={tab === "import" ? "on" : ""} onClick={() => setTab("import")} type="button">
+              Recovery
+            </button>
+          </div>
+
+          {tab === "new" ? (
+            <form onSubmit={create}>
+              <label className="field">
+                <span className="lbl">Apna ID (optional)</span>
+                <input
+                  className="input"
+                  placeholder="khali chhodo to random mil jayega"
+                  value={custom}
+                  onChange={(e) => setCustom(e.target.value.replace(/^@/, ""))}
+                  maxLength={20}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+              </label>
+              <p className="hint" style={{ marginTop: -6 }}>
+                3–20 characters · a-z, 0-9, _ , - · pehla character letter ho
+              </p>
+              <button className="btn primary" style={{ width: "100%", marginTop: 18 }} disabled={busy}>
+                {busy ? "Keys ban rahi hain…" : "Shuru karo"}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={restore}>
+              <label className="field">
+                <span className="lbl">Recovery file</span>
+                <input
+                  className="input"
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void readFile(f);
+                  }}
+                />
+              </label>
+              {file && (
+                <p className="hint" style={{ marginTop: -6, color: "var(--accent)" }}>
+                  <Check size={13} /> {file.id} · file loaded
+                </p>
+              )}
+              <label className="field" style={{ marginTop: 14 }}>
+                <span className="lbl">Passphrase</span>
+                <input
+                  className="input"
+                  type="password"
+                  value={pass}
+                  onChange={(e) => setPass(e.target.value)}
+                  autoComplete="current-password"
+                  placeholder="••••••••"
+                />
+              </label>
+              <button
+                className="btn primary"
+                style={{ width: "100%", marginTop: 6 }}
+                disabled={busy || !file || !pass}
+              >
+                {busy ? "Restore ho raha hai…" : "Restore karo"}
+              </button>
+            </form>
+          )}
+
+          {err && <div className="alert">{err}</div>}
+
+          <div className="footnote">
+            <Lock size={14} />
+            <span>
+              Private key sirf is device pe rehti hai. Device aur recovery file dono gaye — account wapas nahi
+              aayega. Server ke paas key nahi hai, isliye server madad nahi kar sakta.
+            </span>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

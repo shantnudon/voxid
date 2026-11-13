@@ -1,11 +1,15 @@
 import { useState, useSyncExternalStore } from "react";
 import { store } from "../lib/core";
+import { Avatar } from "../components/Avatar";
+import { X, Copy, Download, Key, LogOut, Shield, ChevronRight } from "../components/Icons";
 
 export default function Settings({ onClose }: { onClose: () => void }) {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   const [pass, setPass] = useState("");
   const [newId, setNewId] = useState("");
   const [note, setNote] = useState("");
+  const [copied, setCopied] = useState(false);
+  const me = state.identity!;
 
   async function exportRecovery() {
     if (pass.length < 8) return setNote("Passphrase kam se kam 8 characters");
@@ -30,80 +34,139 @@ export default function Settings({ onClose }: { onClose: () => void }) {
     if (res.ok) setNewId("");
   }
 
+  async function copyId() {
+    try {
+      await navigator.clipboard.writeText(me.id);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* blocked */
+    }
+  }
+
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <header className="sheet-head">
+    <div className="modal" onClick={onClose}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Settings">
+        <header className="sheethead">
           <h2>Settings</h2>
-          <button className="icon" onClick={onClose} aria-label="Close">
-            ✕
+          <button className="iconbtn" onClick={onClose} aria-label="Close">
+            <X size={18} />
           </button>
         </header>
 
-        <div className="sheet-body">
-          <section>
+        <div className="sheetbody">
+          <div className="setgroup">
             <h3>Identity</h3>
-            <p className="small muted">
-              @{state.identity?.id} · sign key {state.identity?.signPub.slice(0, 12)}…
-            </p>
-            <div className="row">
+            <div className="row" style={{ gap: 12 }}>
+              <Avatar id={me.id} size={46} ring />
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontWeight: 600, letterSpacing: "-0.02em" }}>@{me.id}</div>
+                <div className="small faint mono" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {me.signPub.slice(0, 22)}…
+                </div>
+              </div>
+              <button className="btn sm" onClick={() => void copyId()}>
+                <Copy size={14} />
+                {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
+
+            <div className="row" style={{ marginTop: 14 }}>
               <input
                 className="input"
                 placeholder="naya ID"
                 value={newId}
                 onChange={(e) => setNewId(e.target.value.replace(/^@/, ""))}
                 autoCapitalize="none"
+                spellCheck={false}
               />
               <button className="btn" disabled={!newId} onClick={() => void claim()}>
                 Change
               </button>
             </div>
             <p className="hint">30 din me ek baar. Purana ID 90 din tak kaam karta rahega.</p>
-          </section>
+          </div>
 
-          <section>
+          <div className="setgroup">
             <h3>Recovery</h3>
-            <p className="small muted">
-              Key sirf is device pe hai. Ye file + passphrase hi tumhara backup hai — dono kho gaye to account
-              gone.
+            <p>
+              Private key sirf is device pe hai. Ye file + passphrase hi tumhara backup hai — dono kho gaye to
+              account gone.
             </p>
-            <div className="row">
+            <div className="row" style={{ marginTop: 12 }}>
               <input
                 className="input"
                 type="password"
-                placeholder="passphrase (8+ chars)"
+                placeholder="passphrase (8+ characters)"
                 value={pass}
                 onChange={(e) => setPass(e.target.value)}
+                autoComplete="new-password"
               />
               <button className="btn" onClick={() => void exportRecovery()}>
-                Download
+                <Download size={15} />
+                Export
               </button>
             </div>
-          </section>
+          </div>
 
-          <section>
-            <h3>Server</h3>
-            <p className="small muted">
-              instance: {state.config?.instance} · ws: {state.wsStatus} · heartbeat:{" "}
-              {state.config?.wsHeartbeatMs ?? 0}ms · turn: {state.config?.turn.mode}
+          <div className="setgroup">
+            <h3>Connection</h3>
+            <div className="kv">
+              <span className="k">Instance</span>
+              <span className="v">{state.config?.instance ?? "—"}</span>
+            </div>
+            <div className="kv">
+              <span className="k">Signaling</span>
+              <span className="v">
+                {state.wsStatus === "on"
+                  ? "Connected"
+                  : state.wsStatus === "connecting"
+                    ? "Connecting…"
+                    : "Offline"}
+              </span>
+            </div>
+            <div className="kv">
+              <span className="k">TURN mode</span>
+              <span className="v">{state.config?.turn.mode ?? "—"}</span>
+            </div>
+            <div className="kv">
+              <span className="k">Inbox retention</span>
+              <span className="v">{state.config?.limits.inboxDays ?? 30} days</span>
+            </div>
+          </div>
+
+          <div className="setgroup">
+            <h3>About</h3>
+            <p>
+              <Shield size={12} style={{ verticalAlign: "-2px", marginRight: 4 }} />
+              Calls: WebRTC DTLS-SRTP, peer-to-peer. Messages: X25519 + AES-256-GCM, sealed in this browser.
+              Server ko plaintext kabhi nahi milta.
             </p>
-          </section>
+          </div>
 
-          <section>
+          <div className="setgroup">
             <h3>Danger zone</h3>
             <button
               className="btn danger"
+              style={{ width: "100%" }}
               onClick={() => {
                 if (confirm("Is device se identity delete karni hai? Recovery file ke bina wapas nahi milegi.")) {
                   void store.logout().then(onClose);
                 }
               }}
             >
+              <LogOut size={16} />
               Delete identity from this device
             </button>
-          </section>
+          </div>
 
           {note && <div className="note">{note}</div>}
+
+          <p className="hint" style={{ marginTop: 18 }}>
+            <Key size={12} style={{ verticalAlign: "-1px", marginRight: 4 }} />
+            v0.1 · no push notifications yet, so keep the app open to receive calls.
+            <ChevronRight size={12} style={{ verticalAlign: "-1px" }} />
+          </p>
         </div>
       </div>
     </div>

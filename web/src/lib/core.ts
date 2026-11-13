@@ -118,7 +118,8 @@ class Store {
       const config = await api.config();
       this.set({ config });
 
-      const saved = await idb.get<IdentityExport>("identity", "me");
+      const rows = await idb.all<IdentityExport>("identity");
+      const saved = rows[0];
       if (!saved) {
         this.set({ phase: "onboard" });
         return;

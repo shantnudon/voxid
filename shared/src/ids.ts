@@ -10,7 +10,8 @@ export const ID_MIN = 3;
 export const ID_MAX = 20;
 
 /** No 0/1/i/l/o: people read these IDs out loud. */
-const RANDOM_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+const LETTERS = "abcdefghjkmnpqrstuvwxyz";
+const RANDOM_ALPHABET = `${LETTERS}23456789`;
 
 const CUSTOM_RE = /^[a-z][a-z0-9_-]{2,19}$/;
 const AMBIGUOUS_TAIL = /[01ilo]$/;
@@ -35,14 +36,14 @@ export function normalizeId(raw: string): string {
 }
 
 export function randomId(): string {
-  const bytes = new Uint8Array(8);
-  crypto.getRandomValues(bytes);
-  let out = "";
-  for (let i = 0; i < 8; i++) {
-    out += RANDOM_ALPHABET.charAt(bytes[i]! % RANDOM_ALPHABET.length);
-    if (i === 3) out += "-";
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  const chars: string[] = [];
+  // First char must be a letter: human IDs should pass the same rules as custom ones.
+  chars.push(LETTERS.charAt(bytes[0]! % LETTERS.length));
+  for (let i = 1; i < 8; i++) {
+    chars.push(RANDOM_ALPHABET.charAt(bytes[i]! % RANDOM_ALPHABET.length));
   }
-  return out;
+  return `${chars.slice(0, 4).join("")}-${chars.slice(4).join("")}`;
 }
 
 export function validateId(raw: string): IdCheck {

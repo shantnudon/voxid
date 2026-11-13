@@ -3,6 +3,8 @@
 Private 1:1 voice calls and end-to-end encrypted text. You get a short ID, share it, and that's the
 whole onboarding.
 
+**Live:** https://voxid.zeekaboo.workers.dev
+
 - **Calls** run peer-to-peer over WebRTC (DTLS-SRTP). The server only exchanges signaling.
 - **Messages** are sealed in the browser (X25519 + HKDF + AES-256-GCM). The server stores ciphertext.
 - **Identity** is a keypair on your device. The ID is just a label, bound to the keys by a signature.
@@ -57,8 +59,16 @@ pnpm dev                              # terminal 2: Vite on :5173, proxies /api
 Tests:
 
 ```bash
-pnpm test          # shared crypto + ID rules
+pnpm test          # 22 unit tests: crypto round-trips, tampering, recovery, ID rules
 pnpm typecheck
+bun tests/smoke.ts # 19 end-to-end checks against a running instance
+VOXID_BASE=https://voxid.zeekaboo.workers.dev bun tests/smoke.ts   # against production
+```
+
+Visual QA (optional, needs Playwright + a local Chromium):
+
+```bash
+node scripts/shots.mjs        # screenshots of every screen into /tmp/shots
 ```
 
 ## Deploy (Cloudflare, free tier)

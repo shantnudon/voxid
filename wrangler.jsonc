@@ -22,7 +22,7 @@
     }
   ],
   "vars": {
-    "ENVIRONMENT": "development",
+    "ENVIRONMENT": "production",
     "INSTANCE_NAME": "voxid",
     "WS_HEARTBEAT_MS": "0",
     "TURN_MODE": "stun"

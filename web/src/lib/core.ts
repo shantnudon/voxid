@@ -202,7 +202,12 @@ class Store {
       this.set({ phase: "ready", identity, busy: false });
       this.connect();
     } catch (e) {
-      this.fail((e as Error).message);
+      const err = e as Error;
+      this.fail(
+        err.name === "OperationError"
+          ? "Passphrase galat hai ya recovery file corrupt hai"
+          : err.message,
+      );
     }
   }
 
@@ -342,9 +347,9 @@ class Store {
     await idb.put("contacts", contact);
     this.set({ contacts: { ...this.state.contacts, [res.id]: contact } });
     if (res.id !== id) {
-      const alias: StoredContact = { ...contact, id };
-      await idb.put("contacts", alias);
-      this.set({ contacts: { ...this.state.contacts, [id]: alias } });
+      // store the SAME canonical record under the old id so AAD never uses an alias
+      await idb.put("contacts", contact, id);
+      this.set({ contacts: { ...this.state.contacts, [id]: contact } });
     }
     return contact;
   }

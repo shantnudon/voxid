@@ -10,7 +10,8 @@
     "typecheck": "pnpm -r typecheck",
     "deploy": "pnpm build && wrangler deploy",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "smoke": "bun tests/smoke.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261113.1",

@@ -1,4 +1,5 @@
 # copy to .dev.vars for local dev
+ENVIRONMENT=development
 AUTH_HMAC=dev-only-insecure-hmac-key-change-me
 # ENVIRONMENT=production
 # INSTANCE_NAME=voxid.your-name.workers.dev

@@ -7,11 +7,14 @@ export default function Home() {
   const [localErr, setLocalErr] = useState("");
   const me = state.identity!;
 
-  const contacts = Object.values(state.contacts).sort((a, b) => {
-    const la = lastTs(state.msgs[a.id] ?? []);
-    const lb = lastTs(state.msgs[b.id] ?? []);
-    return lb - la;
-  });
+  const contacts = Object.entries(state.contacts)
+    .filter(([key, c]) => key === c.id)
+    .map(([, c]) => c)
+    .sort((a, b) => {
+      const la = lastTs(state.msgs[a.id] ?? []);
+      const lb = lastTs(state.msgs[b.id] ?? []);
+      return lb - la;
+    });
 
   async function openChat(id: string) {
     setLocalErr("");

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { store } from "../lib/core";
-import { unwrapRecovery, type RecoveryBlob } from "@voxid/shared";
+import type { RecoveryBlob } from "@voxid/shared";
 
 export default function Onboarding() {
   const [tab, setTab] = useState<"new" | "import">("new");
@@ -35,12 +35,7 @@ export default function Onboarding() {
     if (!file) return setErr("Recovery file choose karo");
     setBusy(true);
     setErr("");
-    try {
-      await unwrapRecovery(file, pass); // fail fast on wrong passphrase
-      await store.importAccount(file, pass);
-    } catch {
-      setErr("Passphrase galat hai ya file corrupt hai");
-    }
+    await store.importAccount(file, pass);
     setBusy(false);
   }
 

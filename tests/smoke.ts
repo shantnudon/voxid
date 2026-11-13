@@ -5,8 +5,8 @@ import {
   type Identity,
 } from "../shared/src/index.js";
 
-const BASE = "http://127.0.0.1:8787";
-const WS = "ws://127.0.0.1:8787";
+const BASE = process.env.VOXID_BASE ?? "http://127.0.0.1:8787";
+const WS = BASE.replace(/^http/, "ws");
 const te = new TextEncoder();
 
 let pass = 0;
@@ -95,7 +95,7 @@ function waitFor(box: Box, type: string, ms = 4000): Promise<any> {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const rid = () => Math.random().toString(36).slice(2, 10);
+const rid = () => Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 6) + "q";
 
 console.log("\n== HTTP ==");
 {

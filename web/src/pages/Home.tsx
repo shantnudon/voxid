@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { store } from "../lib/core";
 import { Avatar } from "../components/Avatar";
-import { Phone, Message, ChevronRight, Copy, Share, Sparkle, Shield } from "../components/Icons";
+import { Phone, Message, ChevronRight, Copy, Share, Sparkle, Shield, Bell } from "../components/Icons";
 
 export default function Home() {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
@@ -122,6 +122,41 @@ export default function Home() {
         </div>
         {localErr && <div className="alert">{localErr}</div>}
       </section>
+
+      {state.config?.features.push &&
+        state.pushStatus !== "on" &&
+        state.pushStatus !== "unsupported" && (
+          <section className="card" style={{ marginTop: 14, display: "flex", gap: 14, alignItems: "center" }}>
+            <div
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 12,
+                display: "grid",
+                placeItems: "center",
+                background: "var(--accent-soft)",
+                color: "var(--accent)",
+                border: "1px solid rgba(110,231,183,0.22)",
+                flex: "0 0 auto",
+              }}
+            >
+              <Bell size={18} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 600 }}>Background calls on karo</div>
+              <div className="small faint">
+                {state.pushStatus === "denied"
+                  ? "Browser settings me notifications allow karo, phir reload."
+                  : "App band ho to bhi call ka notification aayega."}
+              </div>
+            </div>
+            {state.pushStatus !== "denied" && (
+              <button className="btn primary sm" onClick={() => void store.enablePush()}>
+                Enable
+              </button>
+            )}
+          </section>
+        )}
 
       <div className="pagehead" style={{ margin: "26px 0 0" }}>
         <div>

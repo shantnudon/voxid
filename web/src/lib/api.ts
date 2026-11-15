@@ -67,4 +67,10 @@ export const api = {
     })),
 
   pushKey: () => req<{ key: string | null }>("/api/push/key"),
+
+  pushSubscribe: (sub: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    req<{ ok: boolean }>("/api/push/subscribe", { method: "POST", body: JSON.stringify(sub) }),
+
+  pushUnsubscribe: (endpoint: string) =>
+    req<{ ok: boolean }>("/api/push/unsubscribe", { method: "POST", body: JSON.stringify({ endpoint }) }),
 };

@@ -1,5 +1,6 @@
 import { parseC2S, type S2C } from "@voxid/shared";
 import type { Env } from "../env.js";
+import { sendPush, type PushSub } from "../push.js";
 
 /**
  * UserDO = one Durable Object per user (keyed by internal uid).
@@ -29,6 +30,7 @@ type Internal =
   | { k: "msg.read"; fromId: string; fromUid: string; msgId: string };
 
 const CALL_TTL = 45_000;
+const PUSH_CALL_TTL = 60_000;
 const INBOX_TTL = 30 * 24 * 60 * 60 * 1000;
 
 type Attach = { uid: string; id: string };
@@ -61,6 +63,12 @@ export class UserDO {
         exp INTEGER NOT NULL
       )`);
       this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
+      this.sql.exec(`CREATE TABLE IF NOT EXISTS push_subs (
+        endpoint TEXT PRIMARY KEY,
+        p256dh TEXT NOT NULL,
+        auth TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      )`);
     });
   }
 
@@ -113,6 +121,27 @@ export class UserDO {
     if (url.pathname === "/push" && request.method === "POST") {
       const body = (await request.json()) as Internal;
       await this.handleInternal(body);
+      return new Response("ok");
+    }
+
+    if (url.pathname === "/push-sub" && request.method === "POST") {
+      const body = (await request.json()) as PushSub;
+      if (!body?.endpoint || !body.keys?.p256dh || !body.keys?.auth) {
+        return new Response("bad subscription", { status: 400 });
+      }
+      this.sql.exec(
+        "INSERT OR REPLACE INTO push_subs(endpoint, p256dh, auth, created_at) VALUES(?,?,?,?)",
+        body.endpoint,
+        body.keys.p256dh,
+        body.keys.auth,
+        Date.now(),
+      );
+      return new Response("ok");
+    }
+
+    if (url.pathname === "/push-unsub" && request.method === "POST") {
+      const body = (await request.json().catch(() => null)) as { endpoint?: string } | null;
+      if (body?.endpoint) this.sql.exec("DELETE FROM push_subs WHERE endpoint = ?", body.endpoint);
       return new Response("ok");
     }
 
@@ -232,6 +261,8 @@ export class UserDO {
         );
         if (this.sockets.length > 0) {
           this.broadcast({ t: "msg.recv", msgId: m.msgId, from: m.fromId, ct: m.ct, ts: m.ts });
+        } else {
+          void this.pushAll({ type: "msg", from: m.fromId });
         }
         break;
       }
@@ -242,12 +273,33 @@ export class UserDO {
           return;
         }
         if (this.sockets.length === 0) {
-          await this.notify(m.fromUid, {
-            t: "call.declined",
-            callId: m.callId,
+          // Wake the callee with a push; keep ringing instead of failing fast so a
+          // cold-start (or a phone that was asleep) still gets the call.
+          const reachable = await this.pushAll({
+            type: "call",
             from: m.fromId,
-            reason: "offline",
+            callId: m.callId,
           });
+          if (!reachable) {
+            await this.notify(m.fromUid, {
+              t: "call.declined",
+              callId: m.callId,
+              from: m.fromId,
+              reason: "offline",
+            });
+            return;
+          }
+          this.sql.exec(
+            "INSERT OR REPLACE INTO calls(call_id, from_uid, from_id, sdp, fp_sig, ts, exp) VALUES(?,?,?,?,?,?,?)",
+            m.callId,
+            m.fromUid,
+            m.fromId,
+            m.sdp,
+            m.fpSig,
+            m.ts,
+            Date.now() + PUSH_CALL_TTL,
+          );
+          this.armAlarm();
           return;
         }
         this.sql.exec(
@@ -384,6 +436,40 @@ export class UserDO {
         ts: c.ts,
       });
     }
+  }
+
+  /**
+   * Wake the device when nothing is connected. Returns true if at least one
+   * subscription existed (i.e. the user can be reached out-of-band).
+   */
+  private async pushAll(payload: { type: "call" | "msg"; from: string; callId?: string }): Promise<boolean> {
+    if (!this.env.VAPID_PUBLIC || !this.env.VAPID_PRIVATE) return false;
+
+    const subs = this.all<{ endpoint: string; p256dh: string; auth: string }>(
+      "SELECT endpoint, p256dh, auth FROM push_subs ORDER BY created_at DESC LIMIT 5",
+    );
+    if (subs.length === 0) return false;
+
+    const data = JSON.stringify(payload);
+    const dead: string[] = [];
+
+    await Promise.all(
+      subs.map(async (s) => {
+        const status = await sendPush(
+          this.env,
+          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          data,
+        );
+        if (status === 404 || status === 410) dead.push(s.endpoint);
+        if (status === 0 || status >= 400) console.log("push failed", payload.type, status);
+        else console.log("push ok", payload.type, status);
+      }),
+    );
+
+    for (const endpoint of dead) {
+      this.sql.exec("DELETE FROM push_subs WHERE endpoint = ?", endpoint);
+    }
+    return subs.length > dead.length;
   }
 
   private async resolveUid(id: string): Promise<string | null> {

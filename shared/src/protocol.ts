@@ -57,6 +57,7 @@ export type Config = {
   turn: { mode: "cloudflare" | "coturn" | "stun"; endpoint: string };
   limits: { msgBytes: number; inboxDays: number; idChangeDays: number };
   features: { calls: boolean; text: boolean; push: boolean; turnstile: boolean };
+  pushKey?: string | null;
 };
 
 export type LookupResult = { id: string; signPub: string; boxPub: string };

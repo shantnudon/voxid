@@ -25,6 +25,8 @@
     "ENVIRONMENT": "production",
     "INSTANCE_NAME": "voxid.zeekaboo.workers.dev",
     "WS_HEARTBEAT_MS": "0",
-    "TURN_MODE": "stun"
+    "TURN_MODE": "stun",
+    "VAPID_PUBLIC": "BEEi85e9kAMRtI87R9Gm0Tw6aatRlRLl-PJ0WejgtVnMqEA0_Jz4Ndb7ZglqVv3pbJLvvWTHsA1K0V2q750mmd0",
+    "VAPID_SUBJECT": "mailto:shantnu04@gmail.com"
   }
 }

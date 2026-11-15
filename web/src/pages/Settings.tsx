@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from "react";
 import { store } from "../lib/core";
 import { Avatar } from "../components/Avatar";
 import { X, Copy, Download, Key, LogOut, Shield, ChevronRight, Wifi } from "../components/Icons";
-import { applyBatterySaver, askNotify, batterySaver, notifyState } from "../lib/effects";
+import { applyBatterySaver, batterySaver } from "../lib/effects";
 
 export default function Settings({ onClose }: { onClose: () => void }) {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
@@ -11,7 +11,6 @@ export default function Settings({ onClose }: { onClose: () => void }) {
   const [note, setNote] = useState("");
   const [copied, setCopied] = useState(false);
   const [saver, setSaver] = useState(batterySaver());
-  const [notif, setNotif] = useState(notifyState());
   const me = state.identity!;
 
   async function exportRecovery() {
@@ -134,25 +133,28 @@ export default function Settings({ onClose }: { onClose: () => void }) {
 
             <div className="switchrow" style={{ marginTop: 6 }}>
               <div>
-                <div style={{ fontSize: 13.5, fontWeight: 550 }}>Call notifications</div>
+                <div style={{ fontSize: 13.5, fontWeight: 550 }}>Background call alerts</div>
                 <div className="small faint">
-                  {notif === "granted"
-                    ? "On — background me call aane pe system notification."
-                    : notif === "unsupported"
-                      ? "Is browser me page notification support nahi hai."
-                      : "Off — app background me ho to call chhoot sakti hai."}
+                  {state.pushStatus === "on"
+                    ? "On — app band ho to bhi call ka notification aayega."
+                    : state.pushStatus === "denied"
+                      ? "Browser settings me notifications block hain."
+                      : state.pushStatus === "unsupported"
+                        ? "Is browser me Web Push support nahi hai (iOS pe install karna padta hai)."
+                        : "Off — app band ho to call miss ho jayegi."}
                 </div>
               </div>
-              {notif !== "granted" && notif !== "unsupported" && (
-                <button
-                  className="btn sm"
-                  onClick={async () => {
-                    await askNotify();
-                    setNotif(notifyState());
-                  }}
-                >
-                  Enable
+              {state.pushStatus === "on" ? (
+                <button className="btn sm" onClick={() => void store.disablePush()}>
+                  Turn off
                 </button>
+              ) : (
+                state.pushStatus !== "unsupported" &&
+                state.pushStatus !== "denied" && (
+                  <button className="btn sm" onClick={() => void store.enablePush()}>
+                    Enable
+                  </button>
+                )
               )}
             </div>
           </div>

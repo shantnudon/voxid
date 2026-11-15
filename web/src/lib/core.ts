@@ -40,6 +40,13 @@ import {
   releaseWake,
   setCallAudioSession,
 } from "./effects";
+import {
+  disablePush as disablePushLib,
+  enablePush as enablePushLib,
+  getPushStatus,
+  syncPush,
+  type PushStatus,
+} from "./push";
 
 const te = new TextEncoder();
 
@@ -64,6 +71,7 @@ export type AppState = {
   muted: boolean;
   safety: SafetyCode | null;
   wsStatus: "off" | "connecting" | "on";
+  pushStatus: PushStatus;
   error: string | null;
   busy: boolean;
 };
@@ -81,6 +89,7 @@ const initial: AppState = {
   muted: false,
   safety: null,
   wsStatus: "off",
+  pushStatus: "off",
   error: null,
   busy: false,
 };
@@ -187,6 +196,7 @@ class Store {
       await this.hydrateLocal();
       this.set({ phase: "ready", identity: this.identity });
       this.connect();
+      void this.refreshPush();
     } catch (e) {
       this.set({ phase: "fatal", error: (e as Error).message });
     }
@@ -231,6 +241,7 @@ class Store {
       await this.hydrateLocal();
       this.set({ phase: "ready", identity, busy: false });
       this.connect();
+      void this.refreshPush();
     } catch (e) {
       this.fail((e as Error).message);
     }
@@ -259,6 +270,7 @@ class Store {
       await this.hydrateLocal();
       this.set({ phase: "ready", identity, busy: false });
       this.connect();
+      void this.refreshPush();
     } catch (e) {
       const err = e as Error;
       this.fail(
@@ -654,6 +666,23 @@ class Store {
   }
 
   /* ------------------------------- safety code ------------------------------ */
+
+  async refreshPush() {
+    const cfg = this.state.config;
+    this.set({ pushStatus: await getPushStatus() });
+    if (!cfg?.features.push || !cfg.pushKey) return;
+    this.set({ pushStatus: await syncPush(cfg.pushKey) });
+  }
+
+  async enablePush(): Promise<void> {
+    const cfg = this.state.config;
+    if (!cfg?.pushKey) return;
+    this.set({ pushStatus: await enablePushLib(cfg.pushKey) });
+  }
+
+  async disablePush(): Promise<void> {
+    this.set({ pushStatus: await disablePushLib() });
+  }
 
   async refreshSafety(peerId: string) {
     if (!this.identity) return;

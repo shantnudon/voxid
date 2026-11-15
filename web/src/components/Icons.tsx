@@ -161,3 +161,10 @@ export const Sparkle = (p: P) => (
     <path d="M18.5 16.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2Z" />
   </svg>
 );
+
+export const Bell = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M18 8.5a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7Z" />
+    <path d="M10.3 20a2 2 0 0 0 3.4 0" />
+  </svg>
+);

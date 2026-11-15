@@ -19,6 +19,7 @@ import {
   verifyTurnstile,
 } from "./auth.js";
 import { UserDO } from "./durable/user.js";
+import type { PushSub } from "./push.js";
 
 export { UserDO };
 
@@ -39,9 +40,10 @@ app.get("/api/config", (c) => {
     features: {
       calls: true,
       text: true,
-      push: !!c.env.VAPID_PUBLIC,
+      push: !!(c.env.VAPID_PUBLIC && c.env.VAPID_PRIVATE),
       turnstile: !!c.env.TURNSTILE_SECRET,
     },
+    pushKey: c.env.VAPID_PUBLIC ?? null,
   };
   return c.json(cfg);
 });
@@ -275,6 +277,31 @@ function stunOnly() {
 /* -------------------------------- push key -------------------------------- */
 
 app.get("/api/push/key", (c) => c.json({ key: c.env.VAPID_PUBLIC ?? null }));
+
+/** Store the browser's push subscription in the user's Durable Object. */
+app.post("/api/push/subscribe", async (c) => {
+  const me = await requireUser(c);
+  if (!me) return c.json({ error: "unauthorized" }, 401);
+  const body = await c.req.json<PushSub>().catch(() => null);
+  if (!body?.endpoint || !body.keys?.p256dh || !body.keys?.auth) {
+    return c.json({ error: "bad_subscription" }, 400);
+  }
+  const stub = c.env.USER.get(c.env.USER.idFromName(me.uid));
+  await stub.fetch("https://do.local/push-sub", { method: "POST", body: JSON.stringify(body) });
+  return c.json({ ok: true });
+});
+
+app.post("/api/push/unsubscribe", async (c) => {
+  const me = await requireUser(c);
+  if (!me) return c.json({ error: "unauthorized" }, 401);
+  const body = await c.req.json<{ endpoint?: string }>().catch(() => null);
+  const stub = c.env.USER.get(c.env.USER.idFromName(me.uid));
+  await stub.fetch("https://do.local/push-unsub", {
+    method: "POST",
+    body: JSON.stringify({ endpoint: body?.endpoint ?? "" }),
+  });
+  return c.json({ ok: true });
+});
 
 /* --------------------------------- assets --------------------------------- */
 

@@ -10,6 +10,7 @@ whole onboarding.
 - **Messages** are sealed in the browser (X25519 + HKDF + AES-256-GCM). The server stores ciphertext.
 - **Identity** is a keypair on your device. The ID is just a label, bound to the keys by a signature.
 - **Runs free** on Cloudflare Workers + Durable Objects + D1 (and has a documented path to self-host).
+- **Background alerts** over Web Push: the app being closed still rings your phone.
 
 ```
 Browser A ──WSS──► Worker ──► D1 (directory)
@@ -37,7 +38,7 @@ Threat-model notes:
   Verify it once, then the contact is pinned.
 - No forward secrecy yet: one ephemeral key per message, but long-term key compromise would expose
   past messages. v2 = double ratchet.
-- No push notifications yet: the callee must have the app open (tab or installed PWA) to ring.
+- Push payloads carry only sender metadata (`from`, `callId`) — never message content.
 - Multi-device is not supported: one ID = one device key.
 
 ## Local development
@@ -60,9 +61,10 @@ pnpm dev                              # terminal 2: Vite on :5173, proxies /api
 Tests:
 
 ```bash
-pnpm test          # 22 unit tests: crypto round-trips, tampering, recovery, ID rules
+pnpm test          # 26 unit tests: crypto round-trips, push encryption, VAPID JWT, ID rules
 pnpm typecheck
 bun tests/smoke.ts # 19 end-to-end checks against a running instance
+bun scripts/push-e2e.ts   # acts as a fake push service: verifies encryption + VAPID + payload
 VOXID_BASE=https://voxid.zeekaboo.workers.dev bun tests/smoke.ts   # against production
 ```
 
@@ -86,6 +88,11 @@ npx wrangler d1 migrations apply voxid --remote
 # 2. Secrets
 openssl rand -base64 32 | npx wrangler secret put AUTH_HMAC
 # optional: TURN key, Turnstile secret (see below)
+
+# Web Push (required for background call alerts)
+node scripts/gen-vapid.mjs        # prints the public key, writes the private key to /tmp
+#   -> put the public key in wrangler.jsonc vars as VAPID_PUBLIC
+cat /tmp/vapid-private.json | npx wrangler secret put VAPID_PRIVATE
 
 # 3. Ship
 pnpm build && npx wrangler deploy
@@ -159,19 +166,20 @@ What the app does now:
 - **Wake lock** during a call (re-acquired when you return), so the screen can be off and the page is not frozen.
 - **MediaSession** metadata + lock-screen hangup/mute; `audioSession = "play-and-record"` on iOS.
 - **Never hangs up on a `disconnected` peer state while hidden** — mobile browsers report that on every app switch. 20s grace, and only while visible.
+- **Web Push** when the target has no open socket: the Durable Object wakes the device, keeps the call ringing for 60s and the caller never sees a false "offline".
 - Reconnects on `visibilitychange` / `online` / `pageshow`, with a low-frequency keepalive only during a call.
 - System notification for an incoming call while the tab is hidden (Android + desktop).
 - **Battery saver** toggle (Settings) removes blur, gradients and animations; animations pause whenever the tab is hidden; the call timer stops ticking in the background; the ringtone self-stops after 45s.
 
 Honest limits:
 
-- **iOS Safari suspends JavaScript in the background.** A web app cannot keep a call alive there. The durable fix is an installed PWA + Web Push (next milestone).
-- Chrome on Android keeps an active audio call alive, but a *ringing* call can be delayed until the tab is unfrozen.
+- **iOS Safari suspends JavaScript in the background.** With Web Push you still get the call notification, but only if the app is installed to the Home Screen (iOS 16.4+). An in-progress call does not survive backgrounding on iOS.
+- Chrome on Android keeps an active audio call alive; a *ringing* call is woken by the push notification.
 
 ## Known gaps
 
-- Web Push not implemented (T-310): offline calls just fail with "offline".
-- No read receipts UI, no presence, no block/report screens (DB tables exist).
+- Read receipts, presence and block/report screens are still UI-less (DB tables exist).
+- iOS requires "Add to Home Screen" before push works; there is no apple-touch-icon PNG yet.
 - Turnstile client widget not rendered.
 - Keys are stored unencrypted in IndexedDB (device storage is the boundary); the recovery export is
   passphrase-encrypted.

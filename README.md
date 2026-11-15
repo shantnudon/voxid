@@ -4,6 +4,7 @@ Private 1:1 voice calls and end-to-end encrypted text. You get a short ID, share
 whole onboarding.
 
 **Live:** https://voxid.zeekaboo.workers.dev
+**Source:** https://github.com/shantnudon/voxid
 
 - **Calls** run peer-to-peer over WebRTC (DTLS-SRTP). The server only exchanges signaling.
 - **Messages** are sealed in the browser (X25519 + HKDF + AES-256-GCM). The server stores ciphertext.
@@ -150,6 +151,22 @@ worker/migrations D1 schema
 web/src/         React app + WebRTC state machine
 tests/           crypto + ID unit tests
 ```
+
+## Background calls & battery
+
+What the app does now:
+
+- **Wake lock** during a call (re-acquired when you return), so the screen can be off and the page is not frozen.
+- **MediaSession** metadata + lock-screen hangup/mute; `audioSession = "play-and-record"` on iOS.
+- **Never hangs up on a `disconnected` peer state while hidden** — mobile browsers report that on every app switch. 20s grace, and only while visible.
+- Reconnects on `visibilitychange` / `online` / `pageshow`, with a low-frequency keepalive only during a call.
+- System notification for an incoming call while the tab is hidden (Android + desktop).
+- **Battery saver** toggle (Settings) removes blur, gradients and animations; animations pause whenever the tab is hidden; the call timer stops ticking in the background; the ringtone self-stops after 45s.
+
+Honest limits:
+
+- **iOS Safari suspends JavaScript in the background.** A web app cannot keep a call alive there. The durable fix is an installed PWA + Web Push (next milestone).
+- Chrome on Android keeps an active audio call alive, but a *ringing* call can be delayed until the tab is unfrozen.
 
 ## Known gaps
 

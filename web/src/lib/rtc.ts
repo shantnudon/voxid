@@ -119,9 +119,14 @@ export function startRing(): () => void {
   };
   beep();
   const iv = setInterval(beep, 1600);
-  return () => {
+  // Stop rousing the CPU if nobody answers (the signaling side times out at 45s).
+  const autoStop = setTimeout(() => stop(), 45_000);
+  function stop() {
+    if (stopped) return;
     stopped = true;
     clearInterval(iv);
+    clearTimeout(autoStop);
     void ctx?.close();
-  };
+  }
+  return stop;
 }

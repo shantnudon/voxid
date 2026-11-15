@@ -10,8 +10,31 @@ export default function CallOverlay() {
 
   useEffect(() => {
     if (call.phase !== "active") return;
-    const iv = setInterval(() => tick((n) => n + 1), 1000);
-    return () => clearInterval(iv);
+    let iv: number | null = null;
+    const start = () => {
+      if (iv !== null) return;
+      iv = window.setInterval(() => tick((n) => n + 1), 1000);
+    };
+    const stop = () => {
+      if (iv === null) return;
+      clearInterval(iv);
+      iv = null;
+    };
+    const onVis = () => {
+      // Do not burn a timer per second in the background.
+      if (document.visibilityState === "visible") {
+        tick((n) => n + 1);
+        start();
+      } else {
+        stop();
+      }
+    };
+    if (document.visibilityState === "visible") start();
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, [call.phase]);
 
   if (call.phase === "idle") return null;

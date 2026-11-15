@@ -1,7 +1,8 @@
 import { useState, useSyncExternalStore } from "react";
 import { store } from "../lib/core";
 import { Avatar } from "../components/Avatar";
-import { X, Copy, Download, Key, LogOut, Shield, ChevronRight } from "../components/Icons";
+import { X, Copy, Download, Key, LogOut, Shield, ChevronRight, Wifi } from "../components/Icons";
+import { applyBatterySaver, askNotify, batterySaver, notifyState } from "../lib/effects";
 
 export default function Settings({ onClose }: { onClose: () => void }) {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
@@ -9,6 +10,8 @@ export default function Settings({ onClose }: { onClose: () => void }) {
   const [newId, setNewId] = useState("");
   const [note, setNote] = useState("");
   const [copied, setCopied] = useState(false);
+  const [saver, setSaver] = useState(batterySaver());
+  const [notif, setNotif] = useState(notifyState());
   const me = state.identity!;
 
   async function exportRecovery() {
@@ -110,6 +113,65 @@ export default function Settings({ onClose }: { onClose: () => void }) {
           </div>
 
           <div className="setgroup">
+            <h3>Performance</h3>
+            <div className="switchrow">
+              <div>
+                <div style={{ fontSize: 13.5, fontWeight: 550 }}>Battery saver</div>
+                <div className="small faint">Blur, gradients aur animations band — purane phone pe farak padta hai.</div>
+              </div>
+              <button
+                className={saver ? "switch on" : "switch"}
+                role="switch"
+                aria-checked={saver}
+                aria-label="Battery saver"
+                onClick={() => {
+                  const next = !saver;
+                  setSaver(next);
+                  applyBatterySaver(next);
+                }}
+              />
+            </div>
+
+            <div className="switchrow" style={{ marginTop: 6 }}>
+              <div>
+                <div style={{ fontSize: 13.5, fontWeight: 550 }}>Call notifications</div>
+                <div className="small faint">
+                  {notif === "granted"
+                    ? "On — background me call aane pe system notification."
+                    : notif === "unsupported"
+                      ? "Is browser me page notification support nahi hai."
+                      : "Off — app background me ho to call chhoot sakti hai."}
+                </div>
+              </div>
+              {notif !== "granted" && notif !== "unsupported" && (
+                <button
+                  className="btn sm"
+                  onClick={async () => {
+                    await askNotify();
+                    setNotif(notifyState());
+                  }}
+                >
+                  Enable
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="setgroup">
+            <h3>Background calls</h3>
+            <p>
+              <Shield size={12} style={{ verticalAlign: "-2px", marginRight: 4 }} />
+              Call ke dauraan screen-wake lock aur audio session on rehta hai, isliye screen band karne
+              pe bhi audio chalta rehta hai. Android/desktop pe app switch karne pe call safe hai —
+              hum disconnect pe turant call nahi kaatte.
+            </p>
+            <p style={{ marginTop: 8 }}>
+              iPhone pe Safari background me JavaScript suspend karta hai — poora background calling tabhi
+              possible hai jab app home screen pe install ho aur Web Push laga ho. Wo next step hai.
+            </p>
+          </div>
+
+          <div className="setgroup">
             <h3>Connection</h3>
             <div className="kv">
               <span className="k">Instance</span>
@@ -132,6 +194,12 @@ export default function Settings({ onClose }: { onClose: () => void }) {
             <div className="kv">
               <span className="k">Inbox retention</span>
               <span className="v">{state.config?.limits.inboxDays ?? 30} days</span>
+            </div>
+            <div className="kv">
+              <span className="k">Wake lock</span>
+              <span className="v">
+                {"wakeLock" in navigator ? "available" : "unsupported"}
+              </span>
             </div>
           </div>
 

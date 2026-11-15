@@ -31,6 +31,15 @@ import {
   type StoredMsg,
 } from "./idb";
 import { Peer, fingerprintOf, startRing } from "./rtc";
+import {
+  acquireWake,
+  clearCall,
+  closeCallNote,
+  notifyIncoming,
+  publishCall,
+  releaseWake,
+  setCallAudioSession,
+} from "./effects";
 
 const te = new TextEncoder();
 
@@ -88,6 +97,54 @@ class Store {
   private retry = 0;
   private retryTimer: number | null = null;
   private callTimer: number | null = null;
+  private hiddenPing: number | null = null;
+
+  constructor() {
+    // Background survival: browsers freeze pages, throttle timers and kill sockets.
+    document.addEventListener("visibilitychange", () => this.onVisibility());
+    window.addEventListener("online", () => this.reconnectSoon(0));
+    window.addEventListener("pageshow", () => this.reconnectSoon(0));
+  }
+
+  private onVisibility() {
+    const hidden = document.visibilityState === "hidden";
+    document.body.classList.toggle("app-hidden", hidden);
+    if (hidden) {
+      if (this.state.call.phase !== "idle") this.startHiddenPing();
+      return;
+    }
+    this.stopHiddenPing();
+    if (this.state.phase === "ready" && this.state.wsStatus !== "on") this.reconnectSoon(0);
+  }
+
+  /**
+   * While hidden the socket may be reaped (mobile), and timers get throttled anyway.
+   * Pinging only during a call keeps quota low and the ring/answer path warm.
+   */
+  private startHiddenPing() {
+    if (this.hiddenPing) return;
+    this.hiddenPing = window.setInterval(() => {
+      if (this.ws?.readyState !== WebSocket.OPEN) this.reconnectSoon(0);
+      else this.send({ t: "ping" });
+    }, 20_000);
+  }
+
+  private stopHiddenPing() {
+    if (!this.hiddenPing) return;
+    clearInterval(this.hiddenPing);
+    this.hiddenPing = null;
+  }
+
+  private reconnectSoon(delay: number) {
+    if (this.state.phase !== "ready") return;
+    if (this.state.wsStatus === "on") return;
+    this.stopHeartbeat();
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = window.setTimeout(() => {
+      this.retryTimer = null;
+      this.openSocket();
+    }, delay);
+  }
 
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);
@@ -456,6 +513,7 @@ class Store {
       const ok = this.send({ t: "call.offer", callId, to: contact.id, sdp, fpSig: sig });
       if (!ok) throw new Error("Signaling offline hai");
 
+      this.onCallLive(contact.id);
       void this.refreshSafety(contact.id);
       this.startCallTimeout(callId);
     } catch (e) {
@@ -474,6 +532,7 @@ class Store {
     });
     this.ringStop?.();
     this.ringStop = startRing();
+    notifyIncoming(p.from);
   }
 
   async acceptCall() {
@@ -503,6 +562,7 @@ class Store {
 
       const answer = await peer.accept(call.sdp);
       this.send({ t: "call.answer", callId: call.callId, to: call.peer, sdp: answer });
+      this.onCallLive(call.peer);
       void this.refreshSafety(call.peer);
     } catch (e) {
       this.send({ t: "call.decline", callId: call.callId, to: call.peer, reason: "error" });
@@ -531,6 +591,13 @@ class Store {
     this.set({ muted: next });
   }
 
+  private onCallLive(peer: string) {
+    void acquireWake();
+    setCallAudioSession(true);
+    publishCall(peer, { hangup: () => this.hangup(), toggleMute: () => this.toggleMute() });
+    if (document.visibilityState === "hidden") this.startHiddenPing();
+  }
+
   private onPcState(st: RTCPeerConnectionState) {
     if (st === "connected") {
       const call = this.state.call;
@@ -541,10 +608,13 @@ class Store {
     }
     if (st === "failed") this.endCall("connection failed");
     if (st === "disconnected") {
-      // give ICE a few seconds before giving up
+      // Mobile browsers report "disconnected" when the app goes to the background.
+      // Never hang up because of that — wait, and only give up while actually visible.
       window.setTimeout(() => {
-        if (this.peer?.pc.connectionState === "disconnected") this.endCall("network lost");
-      }, 8000);
+        if (this.peer?.pc.connectionState !== "disconnected") return;
+        if (document.visibilityState === "hidden") return;
+        this.endCall("network lost");
+      }, 20_000);
     }
   }
 
@@ -567,6 +637,11 @@ class Store {
     const call = this.state.call;
     this.ringStop?.();
     this.ringStop = null;
+    releaseWake();
+    setCallAudioSession(false);
+    clearCall();
+    closeCallNote();
+    if (document.visibilityState === "hidden") this.stopHiddenPing();
     this.clearCallTimeout();
     this.peer?.close();
     this.peer = null;

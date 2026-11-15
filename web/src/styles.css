@@ -911,3 +911,77 @@ h1, h2, h3, h4, p { margin: 0; }
 @media (max-width: 900px) {
   .bottomnav { display: block; }
 }
+
+/* ------------------------------------------------------------
+   battery + background
+   ------------------------------------------------------------ */
+
+.switchrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+}
+.switchrow .small { max-width: 300px; line-height: 1.5; }
+
+.switch {
+  width: 46px; height: 27px;
+  border-radius: 99px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.08);
+  position: relative;
+  flex: 0 0 auto;
+  transition: background 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 21px; height: 21px;
+  border-radius: 50%;
+  background: #d7dee7;
+  transition: transform 0.18s var(--ease), background 0.18s;
+}
+.switch.on { background: var(--accent); border-color: transparent; }
+.switch.on::after { transform: translateX(19px); background: #04150e; }
+
+/* Hidden tab: stop every animation and transition (GPU + battery). */
+body.app-hidden *,
+body.app-hidden *::before,
+body.app-hidden *::after {
+  animation-play-state: paused !important;
+}
+
+/* Manual battery saver: drop the expensive compositing. */
+body.battery-saver::before { display: none; }
+body.battery-saver .card,
+body.battery-saver .sidecard,
+body.battery-saver .idcard,
+body.battery-saver .callstage,
+body.battery-saver .sheet {
+  background-image: none;
+  background-color: var(--panel-solid);
+  box-shadow: none;
+}
+body.battery-saver .idcard::after,
+body.battery-saver .hero::after,
+body.battery-saver .pulsewrap .ring { display: none; }
+body.battery-saver * { backdrop-filter: none !important; }
+body.battery-saver .bubble,
+body.battery-saver .sheet,
+body.battery-saver .calloverlay,
+body.battery-saver .toast { animation: none !important; }
+body.battery-saver .idvalue { background: none; -webkit-text-fill-color: var(--text); color: var(--text); }
+body.battery-saver .hero h1 em { background: none; -webkit-text-fill-color: var(--accent); color: var(--accent); }
+
+/* Phones: blur and full-screen gradients are the biggest battery drains here. */
+@media (max-width: 900px) {
+  .topbar-mobile,
+  .chathead,
+  .composer { backdrop-filter: none; background: #0a0c10; }
+  .calloverlay { backdrop-filter: none; }
+  .idcard::after,
+  .hero::after { display: none; }
+  .pulsewrap .ring:nth-child(3) { display: none; }
+}

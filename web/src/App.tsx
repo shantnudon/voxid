@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { store } from "./lib/core";
+import { applyBatterySaver, batterySaver } from "./lib/effects";
 import Onboarding from "./pages/Onboarding";
 import Home from "./pages/Home";
 import Chat from "./pages/Chat";
@@ -40,6 +41,8 @@ export default function App() {
   const booted = useRef(false);
 
   useEffect(() => {
+    applyBatterySaver(batterySaver());
+    document.body.classList.toggle("app-hidden", document.visibilityState === "hidden");
     if (booted.current) return;
     booted.current = true;
     void store.boot();
